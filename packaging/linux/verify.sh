@@ -2,6 +2,9 @@
 # Exercise the actual release files on their native runner before upload.
 set -euo pipefail
 export LC_ALL=C
+target_dir=${CARGO_TARGET_DIR:-target}
+binary="$target_dir/portable/disktree"
+glibc=$(packaging/linux/glibc.sh "$binary")
 out=$(realpath "${1:?pass the package directory}")
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 test "${VERSION:-$version}" = "$version"
@@ -31,6 +34,7 @@ test "$(dpkg-deb -f "$deb" Package)" = disktree
 test "$(dpkg-deb -f "$deb" Architecture)" = "$deb_arch"
 test "$(dpkg-deb -f "$deb" Version)" = "$version-1"
 dpkg-deb -f "$deb" Depends | grep -w libvulkan1
+dpkg-deb -f "$deb" Depends | grep -F "libc6 (>= $glibc)"
 dpkg-deb -x "$deb" "$work/deb"
 
 rpm_file="$out/$name.rpm"
@@ -40,6 +44,7 @@ rpm_query() {
 test "$(rpm_query --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}')" = \
     "disktree $version-1 $arch"
 rpm_query --requires | grep -Fx vulkan-loader
+rpm_query --requires | grep -Fx "glibc >= $glibc"
 mkdir "$work/rpm" "$work/pacman"
 bsdtar -xf "$rpm_file" -C "$work/rpm"
 bsdtar -xf "$out/$name.pacman" -C "$work/pacman"
@@ -48,12 +53,13 @@ grep -Fx "pkgname = disktree" "$info"
 grep -Fx "pkgver = $version-1" "$info"
 grep -Fx "arch = $arch" "$info"
 grep -Fx "depend = vulkan-icd-loader" "$info"
+grep -Fx "depend = glibc>=$glibc" "$info"
 
 check_install() {
     local prefix=$1 bindir=$2
     local bin="$prefix/bin/disktree"
     local desktop="$prefix/share/applications/disktree.desktop"
-    cmp target/portable/disktree "$bin"
+    cmp "$binary" "$bin"
     test -x "$bin"
     readelf -h "$bin" | grep -F "Machine:" | grep -F "$machine"
     "$bin" --help | grep -F 'usage: disktree'
@@ -82,7 +88,7 @@ check_install "$work/local" "$work/local/bin"
 # the actual static binaries built by xtask, including the foreign target.
 for target in x86_64 aarch64; do
     "$work/local/bin/disktree" extract-scanner "$target" "$work/$target"
-    scanner="target/$target-unknown-linux-musl/release/disktree-scan"
+    scanner="$target_dir/$target-unknown-linux-musl/release/disktree-scan"
     cmp "$scanner" "$work/$target"
     readelf -l "$work/$target" > "$work/headers"
     if grep -w INTERP "$work/headers"; then

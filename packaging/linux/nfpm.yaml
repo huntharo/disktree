@@ -28,7 +28,7 @@ contents:
 overrides:
   deb:
     depends:
-      - libc6 (>= 2.35)
+      - libc6 (>= ${GLIBC_MIN})
       - libgcc-s1
       - libfontconfig1
       - libfreetype6
@@ -41,7 +41,7 @@ overrides:
       - hicolor-icon-theme
   rpm:
     depends:
-      - glibc >= 2.35
+      - glibc >= ${GLIBC_MIN}
       - libgcc
       - fontconfig
       - freetype
@@ -54,7 +54,7 @@ overrides:
       - hicolor-icon-theme
   archlinux:
     depends:
-      - glibc
+      - glibc>=${GLIBC_MIN}
       - gcc-libs
       - fontconfig
       - freetype2

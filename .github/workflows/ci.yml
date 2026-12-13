@@ -51,6 +51,8 @@ jobs:
       - name: Test Linux packages
         # Exercise the release path without paying for LTO on each PR.
         env:
+          # Catch packaging scripts that assume Cargo always writes to target/.
+          CARGO_TARGET_DIR: target/linux-packages
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
