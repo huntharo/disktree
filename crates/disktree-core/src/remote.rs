@@ -5,7 +5,7 @@
 //! and stream without making a second serialized copy of the whole tree.
 
 use std::io::{self, BufRead, BufReader, Read as _, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
 
@@ -78,14 +78,23 @@ pub struct Roots {
     pub volumes: Vec<crate::space::Volume>,
 }
 
+/// Windows treats a Unix SSH host's `/home` as drive-relative. Accept that
+/// spelling only for remote roots, without resolving it on the client.
+pub fn is_absolute_root(path: &Path) -> bool {
+    path.is_absolute() || path.to_str().is_some_and(|s| s.starts_with('/'))
+}
+
 pub fn read_roots(input: &mut impl BufRead) -> io::Result<Roots> {
     let roots: Roots = receive(input)?;
     if roots.version != VERSION
         || roots
             .volumes
             .iter()
-            .any(|volume| !volume.point.is_absolute())
-        || roots.home.as_ref().is_some_and(|home| !home.is_absolute())
+            .any(|volume| !is_absolute_root(&volume.point))
+        || roots
+            .home
+            .as_ref()
+            .is_some_and(|home| !is_absolute_root(home))
     {
         return Err(io::Error::other("incompatible remote root discovery"));
     }
@@ -312,7 +321,7 @@ fn read_snapshot_with_progress(
     shared: &Shared,
 ) -> io::Result<Snapshot> {
     let header: Header = receive(input)?;
-    if header.version != VERSION || !header.root.is_absolute() {
+    if header.version != VERSION || !is_absolute_root(&header.root) {
         return Err(io::Error::other("incompatible remote helper protocol"));
     }
     let mut progress = Progress {
@@ -577,7 +586,7 @@ impl RemoteScan {
         Self::spawn_with_archive(command, host, request, archive)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     fn spawn_command(
         command: Command,
         host: &str,
@@ -744,6 +753,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn wait<T: Send + 'static>(scan: &RemoteJob<T>) -> io::Result<T> {
         wait_for(scan, std::time::Duration::from_secs(10))
     }
@@ -846,6 +856,28 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn unix_ssh_roots_survive_discovery_and_scanning_on_any_client() {
+        let listing = serde_json::json!({
+            "version": VERSION, "home": "/home/dev", "platform": "linux",
+            "volumes": [{"point": "/", "device": null, "space": null}],
+        });
+        let mut data = Vec::new();
+        send(&mut data, &listing).unwrap();
+        let roots = read_roots(&mut data.as_slice()).unwrap();
+        assert_eq!(roots.volumes[0].point, Path::new("/"));
+
+        let header = serde_json::json!({
+            "version": VERSION, "root": roots.home, "platform": roots.platform,
+        });
+        data.clear();
+        send(&mut data, &header).unwrap();
+        send(&mut data, &Record("dev".into(), 0, 0, 0, 0, false, 0)).unwrap();
+        send(&mut data, &"done").unwrap();
+        let snapshot = read_snapshot(&mut data.as_slice()).unwrap();
+        assert_eq!(snapshot.header.root, Path::new("/home/dev"));
     }
 
     #[test]
@@ -1074,7 +1106,7 @@ mod tests {
         let snapshot =
             wait_for(&scan, std::time::Duration::from_mins(3)).unwrap();
         assert!(snapshot.tree.is_dir());
-        assert!(snapshot.header.root.is_absolute());
+        assert!(is_absolute_root(&snapshot.header.root));
         println!(
             "SSH {}: {} — {} bytes, {} files, {} directories; space: {:?}",
             host,
@@ -1209,7 +1241,14 @@ mod tests {
                     .unwrap();
             assert_eq!(snapshot.tree.bytes, if dedup { 10 } else { 15 });
             assert_eq!(snapshot.tree.files, 3);
-            let preview = shared.lock().unwrap().preview.clone().unwrap();
+            let preview = shared.lock().unwrap().preview.clone();
+            // Only the Unix streaming helper emits directory entry events.
+            // The Windows helper sends the completed tree in postorder.
+            if cfg!(not(unix)) {
+                assert!(preview.is_none());
+                continue;
+            }
+            let preview = preview.unwrap();
             let nested = preview
                 .entries
                 .iter()

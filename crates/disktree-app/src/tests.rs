@@ -1031,7 +1031,11 @@ fn enter_in_the_focused_volume_picker_scans_the_selected_root(
     assert!(!read(&view, cx, Disktree::can_start_over));
     press(cx, "enter");
     assert!(!read(&view, cx, |app| app.volumes_open));
-    assert_eq!(read(&view, cx, |app| app.root_path.clone()), target);
+    // The picker resolves macOS /var aliases and Windows short paths.
+    assert_eq!(
+        read(&view, cx, |app| app.root_path.clone()),
+        dunce::canonicalize(target).unwrap()
+    );
     finish_scan(&view, cx);
     assert!(read(&view, cx, |app| app.tree().is_some()));
 }
