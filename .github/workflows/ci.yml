@@ -48,6 +48,14 @@ jobs:
       - name: Test
         run: cargo xtask test
 
+      - name: Test Linux packages
+        # Exercise the release path without paying for LTO on each PR.
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: packaging/linux/ci.sh
+
   check-macos:
     name: Lint and test (macOS)
     # Apple silicon. No system libraries to install, and no Metal toolchain
@@ -152,3 +160,11 @@ jobs:
 
       - name: Test
         run: cargo xtask test
+
+      - name: Test Linux packages
+        if: runner.os == 'Linux'
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: packaging/linux/ci.sh

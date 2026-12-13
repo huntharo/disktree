@@ -1,0 +1,67 @@
+name: disktree
+arch: ${DEB_ARCH}
+platform: linux
+version: ${VERSION}
+release: 1
+maintainer: disktree contributors <huntharo@users.noreply.github.com>
+description: Explore disk usage and review files for removal in a GPUI treemap
+homepage: https://github.com/huntharo/disktree
+license: MIT
+section: utils
+
+# Install the portable binary verbatim. Stripping after embedding would
+# silently drop both SSH scanners from the end of the ELF file.
+contents:
+  - src: disktree
+    dst: /usr/bin/disktree
+    file_info:
+      mode: 0755
+  - src: disktree.desktop
+    dst: /usr/share/applications/disktree.desktop
+  - src: disktree.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/disktree.svg
+  - src: LICENSE
+    dst: /usr/share/licenses/disktree/LICENSE
+
+# Include dynamically loaded Wayland and Vulkan libraries as well as the
+# linked libraries. The Vulkan driver itself depends on the user's GPU.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libgcc-s1
+      - libfontconfig1
+      - libfreetype6
+      - libwayland-client0
+      - libxcb1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libvulkan1
+      - openssh-client
+      - hicolor-icon-theme
+  rpm:
+    depends:
+      - glibc >= 2.35
+      - libgcc
+      - fontconfig
+      - freetype
+      - libwayland-client
+      - libxcb
+      - libxkbcommon
+      - libxkbcommon-x11
+      - vulkan-loader
+      - openssh-clients
+      - hicolor-icon-theme
+  archlinux:
+    depends:
+      - glibc
+      - gcc-libs
+      - fontconfig
+      - freetype2
+      - wayland
+      - libxcb
+      - libxkbcommon
+      - libxkbcommon-x11
+      - vulkan-icd-loader
+      - openssh
+      - hicolor-icon-theme

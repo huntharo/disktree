@@ -18,14 +18,47 @@ Omarchy theme and behaves like the rest of the desktop.
 
 ## Install
 
-Download `disktree-*-x86_64-linux.tar.gz` (`aarch64-linux` on ARM) from the
-[latest release](https://github.com/tobi/disktree/releases/latest), unpack
-it, and run `./install.sh` inside (or just copy `disktree` onto your
-`PATH`). Or build it:
+### Linux
+
+Choose a package from
+[this fork's latest release](https://github.com/huntharo/disktree/releases/latest).
+Use `x64` for AMD64 (`uname -m` reports `x86_64`) or `arm64` for ARM64
+(`aarch64`). Replace `x64` with `arm64` in the examples as needed.
+
+| System | Install the downloaded file |
+| --- | --- |
+| Debian / Ubuntu | `sudo apt install ./disktree-linux-x64.deb` |
+| Fedora | `sudo dnf install ./disktree-linux-x64.rpm` |
+| Arch / Omarchy | `sudo pacman -U ./disktree-linux-x64.pacman` |
+| Portable | `tar -xzf disktree-linux-x64.tar.gz`, then run `./install.sh` inside the extracted directory |
+
+The native packages install `/usr/bin/disktree`, the desktop entry and the
+icon. Use the same package manager to update or remove `disktree`. The
+portable installer defaults to `~/.local`, or copy just `disktree` onto
+your `PATH`. All four formats include both Linux SSH scanners. The GUI
+needs a Wayland or X11 session and a working Vulkan driver.
+
+Stable filenames work with GitHub's `releases/latest/download` URLs. To
+verify a download, fetch the matching checksum list in the same directory.
 
 ```sh
-git clone https://github.com/tobi/disktree
+base=https://github.com/huntharo/disktree/releases/latest/download
+curl -fLO "$base/disktree-linux-x64.deb"
+curl -fLO "$base/disktree-linux-x64-SHA256SUMS"
+sha256sum --check --ignore-missing disktree-linux-x64-SHA256SUMS
+```
+
+Each list covers both the stable names and the versioned files, such as
+`disktree-0.11.0-x86_64-linux.deb`. Existing downloads using
+`disktree-<version>-{x86_64,aarch64}-linux.tar.gz` and their individual
+`.tar.gz.sha256` files continue to work.
+
+### Build on Linux
+
+```sh
+git clone https://github.com/huntharo/disktree
 cd disktree
+rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 make install
 ```
 
@@ -41,11 +74,11 @@ make install
 `sudo make install PREFIX=/usr/local` installs system-wide; `make uninstall`
 removes exactly what was installed.
 
-On Arch, including Omarchy, disktree is in the AUR:
+The upstream project also offers two AUR packages for Arch and Omarchy.
 [`disktree`](https://aur.archlinux.org/packages/disktree) builds each release
 from source, and
 [`disktree-bin`](https://aur.archlinux.org/packages/disktree-bin) installs
-the release binary:
+the release binary.
 
 ```sh
 yay -S disktree-bin
@@ -55,11 +88,14 @@ If another installed version wins on `PATH`, the installer warns which one.
 Run `export PATH="$HOME/.local/bin:$PATH"` and add that setting to your shell
 configuration so the locally installed build takes precedence.
 
-For Linux builds with embedded SSH helpers, also install the two Rust
-standard-library targets (no external C cross-compiler is needed):
+To reproduce the Linux packages after `make build`, install nFPM 2.49.2,
+binutils, dpkg, rpm, bsdtar and desktop-file-utils. Run from the repository
+root with a new output directory. The checks use temporary install paths.
 
 ```sh
-rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+packaging/linux/package.sh target/linux-assets
+packaging/linux/verify.sh target/linux-assets
+packaging/linux/install-test.sh target/linux-assets  # also needs Docker
 ```
 
 You need Rust 1.97 or newer and a Wayland or X11 session with a GPU that GPUI
@@ -71,7 +107,7 @@ first build even if `rustup default` points at something older.
 ### macOS
 
 Download `disktree-*-aarch64-macos.zip` (`x86_64-macos` for an Intel Mac)
-from the [latest release](https://github.com/tobi/disktree/releases/latest),
+from the [latest release](https://github.com/huntharo/disktree/releases/latest),
 unzip it, and drag `disktree.app` into Applications. macOS 11 or newer.
 
 A release that was not signed and notarized is stopped by Gatekeeper: macOS

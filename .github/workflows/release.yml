@@ -90,34 +90,17 @@ jobs:
       - name: Test
         run: cargo xtask test
 
-      - name: Build
-        run: |
-          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
-          cargo xtask portable
-
-      - name: Package
-        id: package
+      - name: Build, package and verify Linux downloads
         env:
           VERSION: ${{ needs.release.outputs.version }}
           ARCH: ${{ matrix.arch }}
-        run: |
-          name="disktree-$VERSION-$ARCH-linux"
-          mkdir -p "dist/$name"
-          # portable strips before appending; stripping again loses helpers.
-          cp target/portable/disktree "dist/$name/"
-          cp packaging/install.sh packaging/disktree.desktop.in \
-             assets/disktree.svg README.md LICENSE "dist/$name/"
-          echo "$VERSION" > "dist/$name/VERSION"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
-          echo "archive=dist/$name.tar.gz" >> "$GITHUB_OUTPUT"
+        run: packaging/linux/ci.sh
 
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.tag }}
-          ARCHIVE: ${{ steps.package.outputs.archive }}
-        run: gh release upload "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber
+        run: gh release upload "$TAG" dist/* --clobber
 
   macos:
     name: Build (macOS ${{ matrix.arch }})
