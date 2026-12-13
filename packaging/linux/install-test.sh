@@ -8,13 +8,13 @@ run_image() {
         -v "$PWD/packaging/linux/window.sh:/window.sh:ro" "$1" bash -eux
 }
 
-run_image ubuntu:24.04 <<'UBUNTU'
+run_image "${DISKTREE_UBUNTU_IMAGE:-ubuntu:24.04}" <<'UBUNTU'
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends /dist/disktree-linux-*.deb
 /usr/bin/disktree --help
 apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-daemon \
-    mesa-vulkan-drivers fonts-dejavu-core
+    mesa-vulkan-drivers fonts-dejavu-core python3-pil
 dbus-run-session -- xvfb-run -a bash /window.sh
 
 # The official Arch container is x86_64 only. Exercise ARM64 libalpm with

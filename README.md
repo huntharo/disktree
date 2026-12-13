@@ -98,6 +98,15 @@ packaging/linux/verify.sh target/linux-assets
 packaging/linux/install-test.sh target/linux-assets  # also needs Docker
 ```
 
+The Docker test defaults to Ubuntu 24.04, the release compatibility check.
+For local builds that require a newer glibc, choose an Ubuntu image that
+meets the DEB's `libc6` requirement. For example, on Ubuntu 26.04 run
+
+```sh
+DISKTREE_UBUNTU_IMAGE=ubuntu:26.04 \
+    packaging/linux/install-test.sh target/linux-assets
+```
+
 You need Rust 1.97 or newer and a Wayland or X11 session with a GPU that GPUI
 can drive (Vulkan). Distributions often package an older Rust;
 [rustup](https://rustup.rs) installs a current one. The repo pins 1.97 in
